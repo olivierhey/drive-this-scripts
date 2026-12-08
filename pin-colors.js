@@ -46,6 +46,7 @@
     'targa-florio-classica': '#3adfba',
     'auto-e-moto-depoca': '#3adfba',
     'planai-classic': '#e294ff',
+    'motor-valley-fest': '#3adfba',
   };
   function makePinDataUri(color, opacity) {
     const op = opacity === undefined ? '' : ` opacity="${opacity}"`;
