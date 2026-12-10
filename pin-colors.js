@@ -47,7 +47,7 @@
     'auto-e-moto-depoca': '#3adfba',
     'planai-classic': '#e294ff',
     'motor-valley-fest': '#3adfba',
-    'top-marques-monaco': '#27C2FD',
+    'rallye-monte-carlo-historique': '#27C2FD',
   };
   function makePinDataUri(color, opacity) {
     const op = opacity === undefined ? '' : ` opacity="${opacity}"`;
