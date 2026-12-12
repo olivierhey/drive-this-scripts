@@ -48,6 +48,7 @@
     'planai-classic': '#e294ff',
     'motor-valley-fest': '#3adfba',
     'rallye-monte-carlo-historique': '#27C2FD',
+    'espiritu-de-montjuic---historic-motorsport-festival': '#E96565',
   };
   function makePinDataUri(color, opacity) {
     const op = opacity === undefined ? '' : ` opacity="${opacity}"`;
