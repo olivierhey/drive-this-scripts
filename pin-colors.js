@@ -49,6 +49,7 @@
     'motor-valley-fest': '#3adfba',
     'rallye-monte-carlo-historique': '#27C2FD',
     'espiritu-de-montjuic---historic-motorsport-festival': '#E96565',
+    'grand-prix-de-lage-dor': '#9ee2ff',
   };
   function makePinDataUri(color, opacity) {
     const op = opacity === undefined ? '' : ` opacity="${opacity}"`;
