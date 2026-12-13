@@ -51,6 +51,7 @@
     'espiritu-de-montjuic---historic-motorsport-festival': '#E96565',
     'grand-prix-de-lage-dor': '#9ee2ff',
     'spa-classic': '#d08b5d',
+    'chantilly-arts-elegance': '#9ee2ff',
   };
   function makePinDataUri(color, opacity) {
     const op = opacity === undefined ? '' : ` opacity="${opacity}"`;
