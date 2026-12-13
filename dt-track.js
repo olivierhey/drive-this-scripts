@@ -1,6 +1,9 @@
 /**
  * Drive This – Plausible tracking for user journeys
- * Version: 1.0.0 (2026-10-11)
+ * Version: 1.0.1 (2026-12-14)
+ *
+ * v1.0.1: events that saved-sync.js brings in from the account
+ *         (detail.synced) are not counted as "Event Save".
  *
  * Sends two custom events without touching existing scripts:
  *  - "Event Open"  when the map drawer opens or switches to another event
@@ -26,7 +29,7 @@
   /* ── Event Save ── */
   window.addEventListener('dt:favorite-toggled', function (e) {
     var d = (e && e.detail) || {};
-    if (!d.isFavorited || !d.slug) return;
+    if (!d.isFavorited || !d.slug || d.synced) return;
     var source = document.body.classList.contains('dt-drawer-open') ? 'drawer'
       : document.getElementById('dt-drawer') ? 'map_list'
       : 'event_page';
