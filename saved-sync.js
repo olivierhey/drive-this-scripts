@@ -1,7 +1,12 @@
 /**
  * Drive This – Saved events on the account
- * Version: 1.1.0 (2026-12-14)
+ * Version: 1.1.1 (2026-12-14)
  *
+ * v1.1.1: the open menu and the hint close as soon as the map is touched
+ *         or dragged. On phones the title and the buttons hide while the
+ *         map is dragged, and the menu used to stay behind on its own.
+ *         On phones the menu always opens to the right of the title card;
+ *         before, a short address let it open across the card.
  * v1.1.0: brings its own account control, so nothing has to be built in
  *         Webflow. On the map a chip sits in the filter row next to
  *         "Saved": "Log in", or "Account" with a small menu (address,
@@ -241,9 +246,10 @@
     el.style.maxWidth = '';
     var r = a.getBoundingClientRect(), w = el.offsetWidth, vw = document.documentElement.clientWidth, m = 8;
     var left = r.right - w;
-    if (left < m) {
-      // No room to the left (phone: the title card is there). Start at the
-      // chip's left edge and take only the width that is free to the right.
+    if (left < m || vw < 480) {
+      // Phone: the title card sits to the left of the chip. Start at the
+      // chip's left edge and take only the width that is free to the right,
+      // whatever the length of the address in the menu.
       el.style.maxWidth = Math.max(180, vw - r.left - m) + 'px';
       w = el.offsetWidth;
       left = Math.min(r.left, vw - w - m);
@@ -296,6 +302,17 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
   window.addEventListener('resize', closeMenu);
+  // A touch or press anywhere else closes menu and hint at once, before a
+  // drag of the map begins. In the capture phase, so the map cannot swallow it.
+  function pressedOutside(e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (t && (t.closest('.dt-account-menu') || t.closest('.dt-account-chip') || t.closest('.dt-account-hint'))) return;
+    closeMenu();
+    var h = document.querySelector('.dt-account-hint');
+    if (h) h.remove();
+  }
+  document.addEventListener('pointerdown', pressedOutside, true);
+  document.addEventListener('touchstart', pressedOutside, { capture: true, passive: true });
 
   // Once per browser: the first event saved without a login
   function hint() {
