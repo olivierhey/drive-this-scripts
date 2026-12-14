@@ -1,6 +1,14 @@
 /**
  * Drive This – Saved events on the account
- * Version: 1.0.0 (2026-12-14)
+ * Version: 1.1.0 (2026-12-14)
+ *
+ * v1.1.0: brings its own account control, so nothing has to be built in
+ *         Webflow. On the map a chip sits in the filter row next to
+ *         "Saved": "Log in", or "Account" with a small menu (address,
+ *         My spots, My cards, Log out). On any page, the first event
+ *         saved without a login shows a one-time hint.
+ *         Pages that carry their own [data-dt-account] elements keep
+ *         those and get no chip.
  *
  * Keeps the saved events (localStorage key dt_favorites) in step with the
  * account of the Cards app (/cards/login), so they are the same on every
@@ -22,7 +30,8 @@
  *  - Logged out (here or in the Cards app): this browser forgets the list.
  *    It stays on the account.
  *
- * Account elements, built and styled in Webflow, all optional:
+ * Own account elements, built and styled in Webflow, all optional. Use
+ * them only if the built-in chip is not wanted on a page:
  *  [data-dt-account="out"]     shown when the visitor can log in but has not.
  *                              The element, or the first link inside it,
  *                              gets the login address.
@@ -107,6 +116,7 @@
     if (d.synced || !d.slug) return;
     if (!state.ready) { pending.push({ slug: d.slug, saved: !!d.isFavorited }); return; }
     if (state.loggedIn) report(d.slug, !!d.isFavorited);
+    else if (d.isFavorited) hint();
     showAccount();
   });
 
@@ -157,7 +167,151 @@
   }
   function finish() { state.ready = true; pending = []; showAccount(); }
 
-  /* ── Account elements ── */
+
+  /* ── Built-in account control ── */
+  var HINT_FLAG = 'dt_login_hint';
+  var ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  // Same measures as the "Saved" chip (map-extras.js) and the calendar button
+  var UI_CSS =
+    '.dt-account{position:relative;display:flex}' +
+    '.dt-account-chip{display:flex;align-items:center;gap:8px;height:44px;padding:8px 16px;border:0;border-radius:4px;' +
+      'background:rgba(255,255,255,.1);color:#fff;font:500 14px/18px Sonnygothic,Arial,sans-serif;white-space:nowrap;' +
+      'cursor:pointer;text-decoration:none;transition:background-color .3s}' +
+    '.dt-account-chip:hover,.dt-account-chip[aria-expanded="true"]{background:rgba(255,255,255,.2)}' +
+    // Menu and hint sit at the end of <body>, above everything, and are placed
+    // under the chip by place(). Inside the filter row they would end up
+    // behind the title card on phones.
+    '.dt-account-menu{position:fixed;z-index:9999;min-width:200px;max-width:calc(100vw - 16px);padding:8px;' +
+      'border-radius:4px;background:#17171b;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.5);' +
+      'font:500 14px/18px Sonnygothic,Arial,sans-serif;color:#fff}' +
+    '.dt-account-menu[hidden]{display:none}' +
+    '.dt-account-mail{padding:8px 10px 10px;color:rgba(255,255,255,.6);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.dt-account-menu a,.dt-account-menu button{display:block;width:100%;padding:10px;border:0;border-radius:3px;background:none;' +
+      'color:#fff;font:inherit;text-align:left;text-decoration:none;cursor:pointer}' +
+    '.dt-account-menu a:hover,.dt-account-menu button:hover{background:rgba(255,255,255,.1)}' +
+    '.dt-account-menu hr{height:1px;margin:6px 0;border:0;background:rgba(255,255,255,.12)}' +
+    // The hint: under the chip on the map (place()), at the bottom of the screen elsewhere
+    '.dt-account-hint{position:fixed;left:50%;bottom:24px;z-index:9999;transform:translateX(-50%);width:max-content;max-width:min(300px,calc(100vw - 32px));' +
+      'padding:12px 14px;border-radius:4px;background:#fff;color:#111;box-shadow:0 12px 32px rgba(0,0,0,.4);' +
+      'font:500 14px/20px Sonnygothic,Arial,sans-serif;text-decoration:none;text-wrap:balance;opacity:0;transition:opacity .3s}' +
+    '.dt-account-hint.dt-placed{bottom:auto;transform:none}' +
+    '.dt-account-hint.dt-on{opacity:1}' +
+    '.dt-account-hint u{text-underline-offset:3px}' +
+    '@media (max-width:479px){.dt-account-chip{padding:8px 13px}.dt-account-label{display:none}}';
+
+  function ownElements() { return document.querySelectorAll('[data-dt-account]').length > 0; }
+
+  // The chip in the filter row of the map. Returns null on pages without that row.
+  function chip() {
+    if (!state.open || ownElements()) {
+      var old = document.getElementById('dt-account'), oldMenu = document.getElementById('dt-account-menu');
+      if (old) old.remove();
+      if (oldMenu) oldMenu.remove();
+      return null;
+    }
+    var row = document.querySelector('.ncf-filter-options-wrapper');
+    if (!row) return null;
+    var box = document.getElementById('dt-account');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'dt-account';
+      box.className = 'dt-account';
+      box.innerHTML = '<a class="dt-account-chip" href="' + LOGIN_PAGE + '">' + ICON + '<span class="dt-account-label"></span></a>';
+    }
+    if (box.parentNode !== row) row.appendChild(box);
+    if (!document.getElementById('dt-account-menu')) {
+      var menu = document.createElement('div');
+      menu.id = 'dt-account-menu';
+      menu.className = 'dt-account-menu';
+      menu.hidden = true;
+      menu.innerHTML =
+        '<div class="dt-account-mail"></div>' +
+        '<a href="/cards/spots">My spots</a>' +
+        '<a href="/cards/collection">My cards</a>' +
+        '<hr><button type="button" data-dt-account-logout>Log out</button>';
+      document.body.appendChild(menu);
+    }
+    return box;
+  }
+  // Put a fixed element under the chip: right edges aligned where there is
+  // room, otherwise left edges, and always inside the screen.
+  function place(el) {
+    var a = document.querySelector('.dt-account-chip');
+    if (!a) return false;
+    el.style.maxWidth = '';
+    var r = a.getBoundingClientRect(), w = el.offsetWidth, vw = document.documentElement.clientWidth, m = 8;
+    var left = r.right - w;
+    if (left < m) {
+      // No room to the left (phone: the title card is there). Start at the
+      // chip's left edge and take only the width that is free to the right.
+      el.style.maxWidth = Math.max(180, vw - r.left - m) + 'px';
+      w = el.offsetWidth;
+      left = Math.min(r.left, vw - w - m);
+    }
+    if (left < m) left = m;
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(r.bottom + 8) + 'px';
+    return true;
+  }
+  function closeMenu() {
+    var menu = document.getElementById('dt-account-menu'), a = document.querySelector('.dt-account-chip');
+    if (menu) menu.hidden = true;
+    if (a && a.hasAttribute('aria-expanded')) a.setAttribute('aria-expanded', 'false');
+  }
+  function showChip() {
+    var box = chip();
+    if (!box) return;
+    var a = box.querySelector('.dt-account-chip');
+    var label = box.querySelector('.dt-account-label');
+    if (state.loggedIn) {
+      label.textContent = 'Account';
+      a.setAttribute('href', '/cards/spots');
+      a.setAttribute('aria-haspopup', 'true');
+      a.setAttribute('aria-label', 'Account');
+      if (!a.hasAttribute('aria-expanded')) a.setAttribute('aria-expanded', 'false');
+      document.querySelector('#dt-account-menu .dt-account-mail').textContent = state.email || '';
+    } else {
+      label.textContent = 'Log in';
+      a.setAttribute('href', loginUrl());
+      a.setAttribute('aria-label', 'Log in');
+      a.removeAttribute('aria-haspopup');
+      a.removeAttribute('aria-expanded');
+      closeMenu();
+    }
+  }
+  // Logged in: the chip opens the menu. Logged out: it is a plain link.
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    var onChip = t ? t.closest('.dt-account-chip') : null;
+    if (onChip && state.loggedIn) {
+      e.preventDefault();
+      var menu = document.getElementById('dt-account-menu');
+      if (!menu) return;
+      menu.hidden = !menu.hidden;
+      if (!menu.hidden) place(menu);
+      onChip.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+      return;
+    }
+    if (!t || !t.closest('.dt-account-menu')) closeMenu();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+  window.addEventListener('resize', closeMenu);
+
+  // Once per browser: the first event saved without a login
+  function hint() {
+    if (!state.ready || !state.open || state.loggedIn || ownElements()) return;
+    try { if (localStorage.getItem(HINT_FLAG)) return; localStorage.setItem(HINT_FLAG, '1'); } catch (e) { return; }
+    var h = document.createElement('a');
+    h.className = 'dt-account-hint';
+    h.href = loginUrl();
+    h.innerHTML = 'Saved on this device only. <u>Log in</u> to have your saved events on every device.';
+    document.body.appendChild(h);
+    if (place(h)) h.classList.add('dt-placed');
+    setTimeout(function () { h.classList.add('dt-on'); }, 30);
+    setTimeout(function () { h.classList.remove('dt-on'); setTimeout(function () { h.remove(); }, 400); }, 8000);
+  }
+
+  /* ── Own account elements ([data-dt-account]) ── */
   function loginUrl() {
     return LOGIN_PAGE + '?back=' + encodeURIComponent(window.location.pathname + window.location.search);
   }
@@ -177,12 +331,14 @@
     }
     var mails = document.querySelectorAll('[data-dt-account-email]');
     for (var k = 0; k < mails.length; k++) mails[k].textContent = state.email || '';
+    showChip();
   }
   function logout() {
     call('DELETE', LOGIN_API, {}).then(function (r) {
       if (!r || !r.ok) return;
       setFlag(null);
       state.loggedIn = false; state.email = null; state.account = null;
+      closeMenu();
       apply([]);
       showAccount();
     });
@@ -197,7 +353,7 @@
   // Hidden until the script knows which to show
   try {
     var style = document.createElement('style');
-    style.textContent = '[data-dt-account]:not(.dt-on){display:none!important}';
+    style.textContent = '[data-dt-account]:not(.dt-on){display:none!important}' + UI_CSS;
     (document.head || document.documentElement).appendChild(style);
   } catch (e) { /* ignore */ }
 
@@ -205,6 +361,13 @@
   function init() { showAccount(); refreshEventButton(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.addEventListener('load', init);
+
+  // The filter row of the map is built late and can be rebuilt: keep the chip in it
+  var tries = 0;
+  var keep = setInterval(function () {
+    if (state.ready && state.open) showChip();
+    if (++tries > 40) clearInterval(keep);
+  }, 500);
 
   start();
 
