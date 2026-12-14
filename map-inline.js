@@ -1,6 +1,12 @@
 /**
  * Drive This – Map Inline Logic
- * Version: 9.9
+ * Version: 9.10
+ *
+ * Changes from 9.9
+ *  - Drawer forecast (event within 5 days) now comes from Open-Meteo,
+ *    like on the event pages: value at 12:00 local time of the event
+ *    day, daily maximum as fallback. The previous weather service and
+ *    its API key are gone; no key is needed any more.
  *
  * Changes from 9.8
  *  - Date format changed to make it consistent
@@ -28,7 +34,7 @@
 (function () {
 
   /* ── Weather config ── */
-  const WEATHER_API_KEY = 'e5472fae42c64a6f3aae2820d281c8b9';
+  // Forecast and typical weather both come from Open-Meteo (no key).
 
   const weatherIcons = {
     sun:         'https://cdn.prod.website-files.com/68e3e655c503674ccf7c17f2/693b21c3c8fef0fee1f6d3a2_sun.svg',
@@ -43,13 +49,6 @@
     storm:       'https://cdn.prod.website-files.com/68e3e655c503674ccf7c17f2/693b25ec30d703bac4ed9167_storm.svg',
     snow:        'https://cdn.prod.website-files.com/68e3e655c503674ccf7c17f2/693b2611704de73bf8fca88c_snow.svg',
     fog:         'https://cdn.prod.website-files.com/68e3e655c503674ccf7c17f2/693b27035b7e873366cebd4e_fog.svg'
-  };
-
-  const weatherIconMap = {
-    '01d':'sun','02d':'sun-cloud','03d':'cloud','04d':'clouds','09d':'rain',
-    '10d':'sun-rain','11d':'storm','13d':'snow','50d':'fog',
-    '01n':'moon','02n':'moon-cloud','03n':'cloud','04n':'clouds','09n':'rain',
-    '10n':'moon-rain','11n':'storm','13n':'snow','50n':'fog'
   };
 
   /* ── DOM refs ── */
@@ -177,25 +176,30 @@
     else await fetchHistoricalAverage(lat, lng, ev, ic, te);
   }
 
+  // Open-Meteo forecast for the event day: value at 12:00 local time,
+  // daily maximum as fallback. Same source and rule as event-page.js.
   async function fetchForecast(lat, lng, du, ic, te) {
-    if (!WEATHER_API_KEY) return;
     try {
-      const r = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lng}&units=metric&appid=${WEATHER_API_KEY}`);
-      if (!r.ok) return;
-      const d = await r.json();
       const target = new Date();
       target.setDate(target.getDate() + du);
-      target.setHours(12,0,0,0);
-      let closest = null, minDiff = Infinity;
-      for (const item of d.list) {
-        const diff = Math.abs(new Date(item.dt*1000) - target);
-        if (diff < minDiff) { minDiff = diff; closest = item; }
+      const pd = n => String(n).padStart(2, '0');
+      const ymd = `${target.getFullYear()}-${pd(target.getMonth() + 1)}-${pd(target.getDate())}`;
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=temperature_2m,weathercode&daily=temperature_2m_max,weathercode&timezone=auto&forecast_days=7`);
+      if (!r.ok) return;
+      const d = await r.json();
+      let tmp = null, code = null;
+      const hi = d.hourly?.time ? d.hourly.time.indexOf(`${ymd}T12:00`) : -1;
+      if (hi >= 0) {
+        tmp = d.hourly.temperature_2m[hi];
+        code = d.hourly.weathercode[hi];
+      } else {
+        const di = d.daily?.time ? d.daily.time.indexOf(ymd) : -1;
+        if (di >= 0) { tmp = d.daily.temperature_2m_max[di]; code = d.daily.weathercode[di]; }
       }
-      if (!closest) return;
-      const tmp = Math.round(closest.main.temp);
-      const icon = weatherIcons[weatherIconMap[closest.weather[0].icon] || 'cloud'];
-      if (ic) { const im = ic.querySelector('img'); if (im) { im.src = icon; im.alt = closest.weather[0].description; ic.style.display = 'flex'; ic.classList.remove('is-historical'); } }
-      if (te) { te.textContent = `${tmp}\u00b0C`; te.classList.remove('is-historical'); te.style.display = 'block'; }
+      if (tmp == null || isNaN(tmp)) return;
+      const icon = weatherIcons[mapWMOCodeToIcon(code == null ? 0 : code)] || weatherIcons.cloud;
+      if (ic) { const im = ic.querySelector('img'); if (im) { im.src = icon; im.alt = 'Weather forecast'; ic.style.display = 'flex'; ic.classList.remove('is-historical'); } }
+      if (te) { te.textContent = `${Math.round(tmp)}\u00b0C`; te.title = ''; te.classList.remove('is-historical'); te.style.display = 'block'; }
     } catch(e) { /* silent */ }
   }
 
