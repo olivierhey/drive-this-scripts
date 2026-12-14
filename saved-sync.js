@@ -1,7 +1,10 @@
 /**
  * Drive This – Saved events on the account
- * Version: 1.1.1 (2026-12-14)
+ * Version: 1.1.2 (2026-12-14)
  *
+ * v1.1.2: the chip of a logged-in visitor reads "Logged in" instead of
+ *         "Account". The one-time hint is set in the light weight of the
+ *         search field and has more room around the text.
  * v1.1.1: the open menu and the hint close as soon as the map is touched
  *         or dragged. On phones the title and the buttons hide while the
  *         map is dragged, and the menu used to stay behind on its own.
@@ -196,12 +199,12 @@
     '.dt-account-menu a:hover,.dt-account-menu button:hover{background:rgba(255,255,255,.1)}' +
     '.dt-account-menu hr{height:1px;margin:6px 0;border:0;background:rgba(255,255,255,.12)}' +
     // The hint: under the chip on the map (place()), at the bottom of the screen elsewhere
-    '.dt-account-hint{position:fixed;left:50%;bottom:24px;z-index:9999;transform:translateX(-50%);width:max-content;max-width:min(300px,calc(100vw - 32px));' +
-      'padding:12px 14px;border-radius:4px;background:#fff;color:#111;box-shadow:0 12px 32px rgba(0,0,0,.4);' +
-      'font:500 14px/20px Sonnygothic,Arial,sans-serif;text-decoration:none;text-wrap:balance;opacity:0;transition:opacity .3s}' +
+    '.dt-account-hint{position:fixed;left:50%;bottom:24px;z-index:9999;transform:translateX(-50%);width:max-content;max-width:min(320px,calc(100vw - 32px));box-sizing:border-box;' +
+      'padding:16px 20px;border-radius:4px;background:#fff;color:#111;box-shadow:0 12px 32px rgba(0,0,0,.4);' +
+      'font:300 14px/20px Sonnygothic,Arial,sans-serif;text-decoration:none;text-wrap:balance;opacity:0;transition:opacity .3s}' +
     '.dt-account-hint.dt-placed{bottom:auto;transform:none}' +
     '.dt-account-hint.dt-on{opacity:1}' +
-    '.dt-account-hint u{text-underline-offset:3px}' +
+    '.dt-account-hint u{font-weight:500;text-underline-offset:3px}' +
     '@media (max-width:479px){.dt-account-chip{padding:8px 13px}.dt-account-label{display:none}}';
 
   function ownElements() { return document.querySelectorAll('[data-dt-account]').length > 0; }
@@ -270,10 +273,10 @@
     var a = box.querySelector('.dt-account-chip');
     var label = box.querySelector('.dt-account-label');
     if (state.loggedIn) {
-      label.textContent = 'Account';
+      label.textContent = 'Logged in';
       a.setAttribute('href', '/cards/spots');
       a.setAttribute('aria-haspopup', 'true');
-      a.setAttribute('aria-label', 'Account');
+      a.setAttribute('aria-label', 'Logged in, account menu');
       if (!a.hasAttribute('aria-expanded')) a.setAttribute('aria-expanded', 'false');
       document.querySelector('#dt-account-menu .dt-account-mail').textContent = state.email || '';
     } else {
