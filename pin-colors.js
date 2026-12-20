@@ -52,6 +52,7 @@
     'grand-prix-de-lage-dor': '#9ee2ff',
     'spa-classic': '#d08b5d',
     'chantilly-arts-elegance': '#9ee2ff',
+    'classic-expo-salzburg': '#e294ff',
   };
   function makePinDataUri(color, opacity) {
     const op = opacity === undefined ? '' : ` opacity="${opacity}"`;
