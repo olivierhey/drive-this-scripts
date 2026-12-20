@@ -1,6 +1,8 @@
 /**
  * DRIVE THIS - Typical weather for a date
- * Version: 1.0.0 (2026-12-20)
+ * Version: 1.1.0 (2026-12-20)
+ * 1.1.0: sun from 70 % sunshine (was 60 %); new DTDayWeather() for the
+ *        real weather on a past day (past events)
  *
  * Used by the map drawer and the event pages for events that are too far
  * ahead for a forecast. One source, so both always show the same thing.
@@ -14,7 +16,7 @@
  *      snow      max temp <= 1 °C and >= 1 mm
  *      rain      >= 5 mm and sunshine < 40 % of daylight
  *      sun-rain  >= 5 mm and sunshine >= 40 %
- *      sun       sunshine >= 60 %
+ *      sun       sunshine >= 70 %
  *      sun-cloud sunshine >= 30 %
  *      clouds    otherwise
  *    The class that two or three years share wins. If all three
@@ -22,6 +24,9 @@
  *    sun-rain > rain > snow is taken.
  *
  * window.DTTypicalWeather(lat, lng, date) -> Promise<{ temp, icon } | null>
+ * window.DTDayWeather(lat, lng, date)     -> Promise<{ temp, icon } | null>
+ *   the real weather on that day (same classes), for past events.
+ *   The archive can lag a few days, so a very recent day may give null.
  * icon is one of: sun, sun-cloud, clouds, sun-rain, rain, snow
  */
 (function () {
@@ -33,7 +38,7 @@
   function classify(sunShare, rain, tmax) {
     if (tmax != null && tmax <= 1 && rain >= 1) return 'snow';
     if (rain >= 5) return sunShare >= 0.4 ? 'sun-rain' : 'rain';
-    if (sunShare >= 0.6) return 'sun';
+    if (sunShare >= 0.7) return 'sun';
     if (sunShare >= 0.3) return 'sun-cloud';
     return 'clouds';
   }
@@ -79,6 +84,33 @@
     if (!ct) return null;
     return { temp: Math.round(ts / ct), icon: classes.length ? pick(classes) : 'sun' };
   }
+
+  async function loadDay(lat, lng, date) {
+    const pd = n => String(n).padStart(2, '0');
+    const ymd = `${date.getFullYear()}-${pd(date.getMonth() + 1)}-${pd(date.getDate())}`;
+    const r = await fetch(
+      `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}` +
+      `&start_date=${ymd}&end_date=${ymd}` +
+      `&daily=temperature_2m_max,temperature_2m_min,sunshine_duration,daylight_duration,precipitation_sum` +
+      `&timezone=auto`
+    );
+    if (!r.ok) return null;
+    const d = (await r.json()).daily;
+    if (!d || !d.time || !d.time.length) return null;
+    const tmax = d.temperature_2m_max[0], tmin = d.temperature_2m_min[0];
+    const sun = d.sunshine_duration[0], day = d.daylight_duration[0], rain = d.precipitation_sum[0];
+    if (tmax == null || tmin == null) return null;
+    const icon = (sun == null || !day || rain == null) ? 'sun' : classify(sun / day, rain, tmax);
+    return { temp: Math.round((tmax + tmin) / 2), icon };
+  }
+
+  window.DTDayWeather = function (lat, lng, date) {
+    const d = date instanceof Date ? date : new Date(date);
+    if (!lat || !lng || isNaN(d)) return Promise.resolve(null);
+    const key = `day:${(+lat).toFixed(3)},${(+lng).toFixed(3)},${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    if (!cache[key]) cache[key] = loadDay(lat, lng, d).catch(() => null);
+    return cache[key];
+  };
 
   window.DTTypicalWeather = function (lat, lng, date) {
     const d = date instanceof Date ? date : new Date(date);
