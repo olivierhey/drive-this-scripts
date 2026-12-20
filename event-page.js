@@ -1,8 +1,9 @@
 /**
  * DRIVE THIS - Event Page Scripts
- * Version: 1.5.2 (2026-12-20)
- * 1.5.2: Typical weather icon now picked exactly like the map drawer (tie goes
- * to the most recent year, drizzle shows as cloud), so both show the same icon.
+ * Version: 1.6.0 (2026-12-20)
+ * 1.6.0: Typical weather now comes from weather-typical.js, shared with the map
+ * drawer (icon from sunshine and rain, not from the worst-moment weather code).
+ * weather-typical.js must be loaded before this file.
  * Weather: forecast moved from OpenWeatherMap (key-bound, failed silently with
  * a rejected key) to Open-Meteo, same source as the historical average. No key.
  * 1.5.0: Save button: heart -> bookmark. The button holds an outline and a filled
@@ -397,38 +398,11 @@ if (window.DriveThisLoaded) {
     },
 
     async fetchHistorical(lat, lng, eventDate) {
-      const m = eventDate.getMonth();
-      const dy = eventDate.getDate();
-      const cy = new Date().getFullYear();
-      const p = n => String(n).padStart(2, '0');
-      const md = `${p(m + 1)}-${p(dy)}`;
-
-      const r = await fetch(
-        `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}` +
-        `&start_date=${cy - 3}-${md}&end_date=${cy - 1}-${md}` +
-        `&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto`
-      );
-      if (!r.ok) return;
-      const d = await r.json();
-      if (!d.daily?.temperature_2m_max) return;
-
-      const exactDates = [cy - 1, cy - 2, cy - 3].map(y => `${y}-${md}`);
-      let ts = 0, ct = 0, wcs = [];
-      d.daily.time.forEach((t, i) => {
-        if (!exactDates.includes(t)) return;
-        const avg = (d.daily.temperature_2m_max[i] + d.daily.temperature_2m_min[i]) / 2;
-        if (!isNaN(avg)) { ts += avg; ct++; }
-        if (d.daily.weathercode?.[i] != null) wcs.push(d.daily.weathercode[i]);
-      });
-      if (!ct) return;
-
-      // Same rule as the map drawer (map-inline.js): the most frequent code of
-      // the three years; on a tie, the most recent year wins.
-      const mc = wcs.length > 0
-        ? wcs.sort((a, b) => wcs.filter(v => v === a).length - wcs.filter(v => v === b).length).pop()
-        : 0;
-
-      this.render(this.wmoToIcon(mc), Math.round(ts / ct), true);
+      // Shared with the map drawer: weather-typical.js (load it before this file)
+      if (!window.DTTypicalWeather) return;
+      const w = await window.DTTypicalWeather(lat, lng, eventDate);
+      if (!w) return;
+      this.render(w.icon, w.temp, true);
     },
 
     async init() {
