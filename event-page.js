@@ -1,6 +1,7 @@
 /**
  * DRIVE THIS - Event Page Scripts
- * Version: 1.6.0 (2026-12-20)
+ * Version: 1.7.0 (2026-12-20)
+ * 1.7.0: Past events show the real weather on the day (DTDayWeather).
  * 1.6.0: Typical weather now comes from weather-typical.js, shared with the map
  * drawer (icon from sunshine and rain, not from the worst-moment weather code).
  * weather-typical.js must be loaded before this file.
@@ -351,12 +352,12 @@ if (window.DriveThisLoaded) {
       return 'sun';
     },
 
-    render(iconKey, temp, historical) {
+    render(iconKey, temp, historical, label) {
       const container = document.getElementById('dt-page-weather');
       if (!container) return;
 
       const iconUrl = this.icons[iconKey] || this.icons['cloud'];
-      const label = historical ? 'Typical for this date' : 'Weather forecast';
+      label = label || (historical ? 'Typical for this date' : 'Weather forecast');
 
       container.innerHTML = `
         <div class="dt-page-weather-inner">
@@ -425,8 +426,17 @@ if (window.DriveThisLoaded) {
         : new Date(eventStart);
       eventEnd.setHours(23, 59, 59, 999);
 
-      // Only hide weather once the event is completely over
-      if (eventEnd < now) return;
+      // Event is over: show the real weather on its (first) day
+      if (eventEnd < now) {
+        try {
+          if (!window.DTDayWeather) return;
+          const w = await window.DTDayWeather(lat, lng, eventStart);
+          if (w) this.render(w.icon, w.temp, true, 'Weather on the day');
+        } catch (e) {
+          DT.log('Weather error: ' + e.message);
+        }
+        return;
+      }
 
       // For ongoing events daysAhead is 0, which fetches today's forecast
       const daysAhead = Math.max(0, Math.ceil((eventStart - now) / 864e5));
