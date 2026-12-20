@@ -1,6 +1,8 @@
 /**
  * DRIVE THIS - Event Page Scripts
- * Version: 1.5.1 (2026-09-04)
+ * Version: 1.5.2 (2026-12-20)
+ * 1.5.2: Typical weather icon now picked exactly like the map drawer (tie goes
+ * to the most recent year, drizzle shows as cloud), so both show the same icon.
  * Weather: forecast moved from OpenWeatherMap (key-bound, failed silently with
  * a rejected key) to Open-Meteo, same source as the historical average. No key.
  * 1.5.0: Save button: heart -> bookmark. The button holds an outline and a filled
@@ -339,7 +341,8 @@ if (window.DriveThisLoaded) {
       if (c === 2) return 'sun-cloud';
       if (c === 3) return 'clouds';
       if (c >= 45 && c <= 48) return 'fog';
-      if (c >= 51 && c <= 67) return 'rain';
+      if (c >= 51 && c <= 57) return 'cloud';
+      if (c >= 61 && c <= 67) return 'rain';
       if (c >= 71 && c <= 77) return 'snow';
       if (c >= 80 && c <= 82) return 'sun-rain';
       if (c >= 85 && c <= 86) return 'snow';
@@ -419,9 +422,11 @@ if (window.DriveThisLoaded) {
       });
       if (!ct) return;
 
-      const mc = wcs.sort((a, b) =>
-        wcs.filter(v => v === b).length - wcs.filter(v => v === a).length
-      )[0];
+      // Same rule as the map drawer (map-inline.js): the most frequent code of
+      // the three years; on a tie, the most recent year wins.
+      const mc = wcs.length > 0
+        ? wcs.sort((a, b) => wcs.filter(v => v === a).length - wcs.filter(v => v === b).length).pop()
+        : 0;
 
       this.render(this.wmoToIcon(mc), Math.round(ts / ct), true);
     },
