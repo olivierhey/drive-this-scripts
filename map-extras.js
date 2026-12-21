@@ -1,6 +1,10 @@
 /**
  * Drive This – Map Extras
- * Version: 2.2.2 (2026-12-14)
+ * Version: 2.3.0 (2026-12-21)
+ *
+ * v2.3.0
+ *  - Desktop: hovering an event card grows its pin. The white ring only
+ *    shows while that event's drawer is open and goes when it closes. Mobile unchanged.
  *
  * v2.2.2
  *  - A click on the account chip (saved-sync.js) no longer switches the
@@ -215,4 +219,68 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
   } else {
     init();
   }
+})();
+
+/* ── Pin focus (v2.3.0) ──────────────────────────────────────────────
+ * Desktop: hovering an event card in the timeline grows its pin, like
+ * hovering the pin itself (NCF already marks that pin with .hover).
+ * The white ring (.active) belongs to the event whose drawer is open:
+ * it is set when the drawer opens and removed when the drawer closes,
+ * by the close button, a click on the map outside, Escape, or another
+ * pin or card.
+ */
+(function () {
+  if (window.__dtPinFocus) return;
+  window.__dtPinFocus = true;
+
+  const css = document.createElement('style');
+  css.textContent =
+    '@media (hover:hover) and (min-width:768px){' +
+    '.cru-ncf-pin.hover:not(.active){transform:scale(1.2)!important}' +
+    '}';
+  document.head.appendChild(css);
+
+  const desktop = window.matchMedia('(hover:hover) and (min-width:768px)');
+  function pinsWith(cls) {
+    return document.querySelectorAll('.cru-ncf-pin.' + cls);
+  }
+
+  function clearPins() {
+    pinsWith('active').forEach(p => p.classList.remove('active'));
+    pinsWith('hover').forEach(p => p.classList.remove('hover'));
+  }
+
+  function markOpen() {
+    const slug = new URLSearchParams(location.search).get('event');
+    if (!slug) return;
+    pinsWith('active').forEach(p => {
+      if (!p.classList.contains('ncf-slug-' + slug)) p.classList.remove('active');
+    });
+    const pin = document.querySelector('.cru-ncf-pin.ncf-slug-' + CSS.escape(slug));
+    if (pin) pin.classList.add('active');
+  }
+
+  function watch() {
+    const drawer = document.getElementById('dt-drawer');
+    if (!drawer) { setTimeout(watch, 300); return; }
+    let open = drawer.classList.contains('is-active');
+    if (open) markOpen();
+    new MutationObserver(() => {
+      const now = drawer.classList.contains('is-active');
+      if (now) markOpen();           // opened, or switched to another event
+      else if (open && desktop.matches) clearPins();    // just closed
+      open = now;
+    }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
+    // switching events keeps the drawer open: follow the URL as well
+    window.addEventListener('popstate', () => setTimeout(markOpen, 50));
+    const push = history.pushState;
+    history.pushState = function () {
+      const r = push.apply(this, arguments);
+      if (drawer.classList.contains('is-active')) setTimeout(markOpen, 0);
+      return r;
+    };
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
+  else watch();
 })();
