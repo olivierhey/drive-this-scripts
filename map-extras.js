@@ -238,7 +238,6 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
   css.textContent =
     '@media (hover:hover) and (min-width:768px){' +
     '.cru-ncf-pin.hover:not(.active){transform:scale(1.2)!important}' +
-    '.mapboxgl-popup.dt-pop-off{display:none!important}' +
     '}';
   document.head.appendChild(css);
 
@@ -264,6 +263,11 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
     return '';
   }
 
+  // Inline style, not a class: Mapbox rewrites the popup's class list
+  // while the map moves, which would bring the tooltip back on drag.
+  function hidePop(el) { el.style.setProperty('display', 'none', 'important'); }
+  function showPop(el) { el.style.removeProperty('display'); }
+
   function tooltipsOf(slug) {
     return document.querySelectorAll('.mapboxgl-popup[data-dt-slug="' + slug + '"]');
   }
@@ -274,14 +278,14 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
     document.querySelectorAll('.cru-ncf-map .mapboxgl-popup').forEach(el => {
       if (!el.textContent.trim().startsWith(title)) return;
       el.dataset.dtSlug = slug;
-      if (!el.matches(':hover')) el.classList.add('dt-pop-off');
+      if (!el.matches(':hover')) hidePop(el);
     });
     stale.add(slug);
   }
 
   function restoreTooltip(slug) {
     stale.delete(slug);
-    tooltipsOf(slug).forEach(el => el.classList.remove('dt-pop-off'));
+    tooltipsOf(slug).forEach(el => showPop(el));
   }
 
   function slugOf(target) {
@@ -296,12 +300,12 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
 
   document.addEventListener('mouseover', e => {
     const slug = stale.size && slugOf(e.target);
-    if (slug && stale.has(slug)) tooltipsOf(slug).forEach(el => el.classList.remove('dt-pop-off'));
+    if (slug && stale.has(slug)) tooltipsOf(slug).forEach(el => showPop(el));
   }, true);
   document.addEventListener('mouseout', e => {
     const slug = stale.size && slugOf(e.target);
     if (!slug || !stale.has(slug) || slugOf(e.relatedTarget) === slug) return;
-    tooltipsOf(slug).forEach(el => el.classList.add('dt-pop-off'));
+    tooltipsOf(slug).forEach(el => hidePop(el));
   }, true);
 
   function clearPins() {
