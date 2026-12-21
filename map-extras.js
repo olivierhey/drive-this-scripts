@@ -4,7 +4,8 @@
  *
  * v2.3.0
  *  - Desktop: hovering an event card grows its pin. The white ring only
- *    shows while that event's drawer is open and goes when it closes. Mobile unchanged.
+ *    shows while that event's drawer is open and goes when it closes, together with the
+ *    tooltip. Mobile unchanged (ring and tooltip stay as a reminder).
  *
  * v2.2.2
  *  - A click on the account chip (saved-sync.js) no longer switches the
@@ -237,6 +238,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
   css.textContent =
     '@media (hover:hover) and (min-width:768px){' +
     '.cru-ncf-pin.hover:not(.active){transform:scale(1.2)!important}' +
+    '.mapboxgl-popup.dt-pop-off{display:none!important}' +
     '}';
   document.head.appendChild(css);
 
@@ -245,14 +247,74 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
     return document.querySelectorAll('.cru-ncf-pin.' + cls);
   }
 
+  // Desktop: the tooltip NCF leaves on the map after a click is hidden
+  // when the drawer closes. NCF keeps one tooltip per event and reuses it,
+  // so it is only hidden (not removed): it shows while that event's card
+  // or pin is hovered, hides again on leaving, and is back to normal once
+  // that event's drawer opens again.
+  let lastSlug = null;
+  const stale = new Set();
+
+  function cardTitle(slug) {
+    const card = document.querySelector('.cru-ncf-map-list-item[data-slug="' + slug + '"]');
+    if (!card) return '';
+    const tw = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = tw.nextNode())) { const t = n.textContent.trim(); if (t) return t; }
+    return '';
+  }
+
+  function tooltipsOf(slug) {
+    return document.querySelectorAll('.mapboxgl-popup[data-dt-slug="' + slug + '"]');
+  }
+
+  function hideTooltip(slug) {
+    const title = slug && cardTitle(slug);
+    if (!title) return;
+    document.querySelectorAll('.cru-ncf-map .mapboxgl-popup').forEach(el => {
+      if (!el.textContent.trim().startsWith(title)) return;
+      el.dataset.dtSlug = slug;
+      if (!el.matches(':hover')) el.classList.add('dt-pop-off');
+    });
+    stale.add(slug);
+  }
+
+  function restoreTooltip(slug) {
+    stale.delete(slug);
+    tooltipsOf(slug).forEach(el => el.classList.remove('dt-pop-off'));
+  }
+
+  function slugOf(target) {
+    if (!target || !target.closest) return null;
+    const card = target.closest('.cru-ncf-map-list-item[data-slug]');
+    if (card) return card.getAttribute('data-slug');
+    const pin = target.closest('.mapboxgl-marker');
+    const p = pin && pin.querySelector('.cru-ncf-pin');
+    const m = p && p.className.match(/ncf-slug-(\S+)/);
+    return m ? m[1] : null;
+  }
+
+  document.addEventListener('mouseover', e => {
+    const slug = stale.size && slugOf(e.target);
+    if (slug && stale.has(slug)) tooltipsOf(slug).forEach(el => el.classList.remove('dt-pop-off'));
+  }, true);
+  document.addEventListener('mouseout', e => {
+    const slug = stale.size && slugOf(e.target);
+    if (!slug || !stale.has(slug) || slugOf(e.relatedTarget) === slug) return;
+    tooltipsOf(slug).forEach(el => el.classList.add('dt-pop-off'));
+  }, true);
+
   function clearPins() {
     pinsWith('active').forEach(p => p.classList.remove('active'));
     pinsWith('hover').forEach(p => p.classList.remove('hover'));
+    hideTooltip(lastSlug);
   }
 
   function markOpen() {
     const slug = new URLSearchParams(location.search).get('event');
     if (!slug) return;
+    lastSlug = slug;
+    restoreTooltip(slug);
     pinsWith('active').forEach(p => {
       if (!p.classList.contains('ncf-slug-' + slug)) p.classList.remove('active');
     });
@@ -267,7 +329,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
     if (open) markOpen();
     new MutationObserver(() => {
       const now = drawer.classList.contains('is-active');
-      if (now) markOpen();           // opened, or switched to another event
+      if (now) { markOpen(); setTimeout(markOpen, 60); }  // the URL may follow a moment later
       else if (open && desktop.matches) clearPins();    // just closed
       open = now;
     }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
