@@ -1,6 +1,10 @@
 /**
  * Drive This – Map Extras
- * Version: 2.3.0 (2026-12-21)
+ * Version: 2.4.0 (2026-12-21)
+ *
+ * v2.4.0
+ *  - Opening the map with ?event=… (a shared link) now also selects that
+ *    event's pin and shows its tooltip, like a tap on the pin does.
  *
  * v2.3.0
  *  - Desktop: hovering an event card grows its pin. The white ring only
@@ -349,4 +353,32 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
   else watch();
+})();
+
+/* ── Select the pin for ?event= links (v2.4.0) ─────────────────────────
+ * The drawer opens from the URL without NCF being involved, so the pin
+ * had no ring and no tooltip. Once the drawer is open and the card
+ * exists, the card gets one click that only NCF sees: it is stopped on
+ * the card, so the drawer code does not open the drawer a second time
+ * and no extra history entry is added.
+ */
+(function () {
+  if (window.__dtUrlSelect) return;
+  window.__dtUrlSelect = true;
+  const slug = new URLSearchParams(location.search).get('event');
+  if (!slug) return;
+  const started = Date.now();
+  (function trySelect() {
+    const drawer = document.getElementById('dt-drawer');
+    const card = document.querySelector('.cru-ncf-map-list-item[data-slug="' + slug + '"]');
+    const pin = document.querySelector('.cru-ncf-pin.ncf-slug-' + CSS.escape(slug));
+    const ready = drawer && drawer.classList.contains('is-active') && card && pin;
+    if (!ready) {
+      if (Date.now() - started < 15000) setTimeout(trySelect, 250);
+      return;
+    }
+    if (new URLSearchParams(location.search).get('event') !== slug) return; // user moved on
+    card.addEventListener('click', e => e.stopPropagation(), { once: true });
+    card.click();
+  })();
 })();
